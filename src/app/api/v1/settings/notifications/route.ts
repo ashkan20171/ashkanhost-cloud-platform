@@ -1,0 +1,8 @@
+import { apiError, apiOk, readJson } from '@/lib/server/http';
+import { requireSession } from '@/lib/server/auth';
+import { db } from '@/lib/server/db';
+const cats=['service','billing','ticket','domain','security','marketing','system'] as const;
+export const dynamic='force-dynamic';
+async function ensure(userId:string){for(const category of cats) await db.query(`INSERT INTO notification_preferences(user_id,category) VALUES($1,$2) ON CONFLICT DO NOTHING`,[userId,category]);}
+export async function GET(){try{const user=await requireSession();await ensure(user.id);const r=await db.query(`SELECT category,email_enabled,push_enabled,sms_enabled FROM notification_preferences WHERE user_id=$1 ORDER BY category`,[user.id]);return apiOk({preferences:r.rows});}catch{return apiError('UNAUTHENTICATED','ابتدا وارد حساب شوید.',401);}}
+export async function PATCH(request:Request){try{const user=await requireSession();const b=await readJson(request) as Record<string,unknown>|null;if(!b||typeof b.category!=='string'||!cats.includes(b.category as typeof cats[number]))return apiError('INVALID_INPUT','دسته اعلان معتبر نیست.');const bool=(v:unknown)=>typeof v==='boolean'?v:undefined;const email=bool(b.email),push=bool(b.push),sms=bool(b.sms);if(email===undefined&&push===undefined&&sms===undefined)return apiError('INVALID_INPUT','حداقل یک تنظیم لازم است.');await ensure(user.id);const r=await db.query(`UPDATE notification_preferences SET email_enabled=COALESCE($3,email_enabled),push_enabled=COALESCE($4,push_enabled),sms_enabled=COALESCE($5,sms_enabled) WHERE user_id=$1 AND category=$2 RETURNING *`,[user.id,b.category,email,push,sms]);return apiOk(r.rows[0]);}catch{return apiError('UPDATE_FAILED','ذخیره تنظیمات ناموفق بود.',400);}}

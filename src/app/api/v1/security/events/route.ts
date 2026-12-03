@@ -1,0 +1,2 @@
+import { NextResponse } from 'next/server'; import { requireSession } from '@/lib/server/auth'; import { db } from '@/lib/server/db';
+export async function GET(){try{const u=await requireSession();const r=await db.query(`SELECT event_type,severity,ip_address,metadata,created_at FROM security_events WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50`,[u.id]);return NextResponse.json({success:true,events:r.rows});}catch(e){return NextResponse.json({success:false,error:String(e)},{status:401});}}

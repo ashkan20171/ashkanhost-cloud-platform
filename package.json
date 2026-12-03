@@ -1,0 +1,48 @@
+{
+  "name": "ashkan-host",
+  "version": "0.58.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm run lint",
+    "db:migrate": "node scripts/migrate.mjs",
+    "worker:provisioning": "node scripts/workers/provisioning-worker.mjs",
+    "worker:subscriptions": "node scripts/workers/subscription-renewal-worker.mjs",
+    "worker:collections": "node scripts/workers/collection-dunning-worker.mjs",
+    "worker:support-sla": "node scripts/workers/support-sla-worker.mjs",
+    "worker:notifications": "node scripts/workers/notification-dispatch-worker.mjs",
+    "worker:monitoring": "node scripts/workers/monitoring-worker.mjs",
+    "worker:incident-response": "node scripts/workers/incident-response-worker.mjs",
+    "worker:backup-recovery": "node scripts/workers/backup-recovery-worker.mjs",
+    "worker:status": "node scripts/workers/status-worker.mjs",
+    "worker:sla": "node scripts/workers/sla-worker.mjs",
+    "worker:sla-portal": "node scripts/workers/sla-portal-worker.mjs",
+    "worker:customer-health": "node scripts/workers/customer-health-worker.mjs",
+    "worker:privacy": "node scripts/workers/privacy-worker.mjs",
+    "worker:integrations": "node scripts/workers/integration-webhook-worker.mjs"
+  },
+  "dependencies": {
+    "@heroicons/react": "^2.2.0",
+    "next": "^16.0.1",
+    "next-intl": "^4.4.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "bcryptjs": "^2.4.3",
+    "jose": "^5.9.6",
+    "pg": "^8.13.1",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "^9.0.0",
+    "eslint-config-next": "^16.0.1",
+    "typescript": "^5.7.0",
+    "@types/pg": "^8.11.10"
+  }
+}

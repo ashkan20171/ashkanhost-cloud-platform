@@ -1,0 +1,8 @@
+import { apiError, apiOk, readJson } from '@/lib/server/http';
+import { db } from '@/lib/server/db';
+import { requireSession } from '@/lib/server/auth';
+import { createApiKey } from '@/lib/server/api-keys';
+export const dynamic='force-dynamic';
+export async function GET(){try{const u=await requireSession();const r=await db.query(`SELECT id,name,key_prefix,scopes,enabled,last_used_at,expires_at,created_at,revoked_at FROM api_keys WHERE user_id=$1 ORDER BY created_at DESC`,[u.id]);return apiOk(r.rows);}catch{return apiError('UNAUTHENTICATED','ورود لازم است.',401);}}
+export async function POST(req:Request){try{const u=await requireSession();const b=await readJson(req) as any;if(!b?.name)return apiError('INVALID_INPUT','نام API Key الزامی است.');const scopes=Array.isArray(b.scopes)?b.scopes.filter((x:any)=>['read','write'].includes(x)):['read'];if(!scopes.length)return apiError('INVALID_INPUT','حداقل یک Scope انتخاب کنید.');const r=await createApiKey(u.id,b.name,scopes,b.expiresAt);return apiOk(r,201);}catch{return apiError('CREATE_FAILED','ساخت API Key ناموفق بود.',400);}}
+export async function DELETE(req:Request){try{const u=await requireSession();const b=await readJson(req) as any;if(!b?.id)return apiError('INVALID_INPUT','شناسه الزامی است.');const r=await db.query(`UPDATE api_keys SET enabled=FALSE,revoked_at=NOW() WHERE id=$1 AND user_id=$2 AND revoked_at IS NULL RETURNING id`,[b.id,u.id]);if(!r.rowCount)return apiError('NOT_FOUND','API Key پیدا نشد.',404);await db.query(`INSERT INTO api_key_events(api_key_id,user_id,event_type) VALUES($1,$2,'revoked')`,[b.id,u.id]);return apiOk({revoked:true});}catch{return apiError('REVOKE_FAILED','لغو API Key ناموفق بود.',400);}}

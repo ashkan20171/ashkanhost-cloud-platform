@@ -1,0 +1,3 @@
+import {requireSession} from '@/lib/server/auth';import {db} from '@/lib/server/db';import {apiError,apiOk} from '@/lib/server/http';
+export const dynamic='force-dynamic';
+export async function GET(){try{const user=await requireSession();const result=await db.query(`SELECT id,plan_name,amount_minor,currency,billing_interval,status,auto_renew,current_period_start,current_period_end,next_invoice_at,grace_until,created_at FROM hosting_subscriptions WHERE user_id=$1 ORDER BY created_at DESC`,[user.id]);return apiOk(result.rows)}catch(e){return apiError('SUBSCRIPTIONS_UNAVAILABLE','Unable to load subscriptions.',e instanceof Error&&e.message==='UNAUTHENTICATED'?401:500)}}

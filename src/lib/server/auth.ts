@@ -1,0 +1,13 @@
+import 'server-only';
+import { cookies, headers } from 'next/headers';
+import { SignJWT, jwtVerify } from 'jose';
+import { randomUUID } from 'node:crypto';
+import { db } from './db';
+import type { Role } from '@/lib/auth/rbac';
+const COOKIE='ashkanhost_session';
+function secret(){const value=process.env.AUTH_SECRET;if(!value||value.length<32)throw new Error('AUTH_SECRET must contain at least 32 characters');return new TextEncoder().encode(value);}
+export type AuthUser={id:string;email:string;name:string;role:Role};
+export async function issueSession(user:AuthUser){const jti=randomUUID();const now=new Date();const expires=new Date(now.getTime()+7*86400000);const h=await headers();const ip=h.get('x-forwarded-for')?.split(',')[0]?.trim()||h.get('x-real-ip')||null;const ua=h.get('user-agent')||null;const token=await new SignJWT({email:user.email,name:user.name,role:user.role}).setProtectedHeader({alg:'HS256'}).setSubject(user.id).setJti(jti).setIssuedAt().setExpirationTime('7d').sign(secret());await db.query('INSERT INTO user_sessions(user_id,jti,ip_address,user_agent,device_label,expires_at) VALUES($1,$2,$3,$4,$5,$6)',[user.id,jti,ip,ua,ua?.slice(0,180)||'Browser',expires]);const jar=await cookies();jar.set(COOKIE,token,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:604800});}
+export async function clearSession(){const token=(await cookies()).get(COOKIE)?.value;if(token){try{const {payload}=await jwtVerify(token,secret());if(payload.jti)await db.query('UPDATE user_sessions SET revoked_at=NOW() WHERE jti=$1',[payload.jti]);}catch{}}const jar=await cookies();jar.set(COOKIE,'',{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:0});}
+export async function getSession():Promise<AuthUser|null>{const token=(await cookies()).get(COOKIE)?.value;if(!token)return null;try{const {payload}=await jwtVerify(token,secret());if(!payload.sub||typeof payload.jti!=='string'||typeof payload.email!=='string'||typeof payload.name!=='string'||typeof payload.role!=='string')return null;const r=await db.query(`SELECT u.status,s.revoked_at,s.expires_at FROM users u JOIN user_sessions s ON s.user_id=u.id AND s.jti=$2 WHERE u.id=$1`,[payload.sub,payload.jti]);if(r.rowCount!==1||r.rows[0].status!=='active'||r.rows[0].revoked_at||new Date(r.rows[0].expires_at)<=new Date())return null;await db.query('UPDATE user_sessions SET last_seen_at=NOW() WHERE jti=$1 AND revoked_at IS NULL',[payload.jti]);return{id:payload.sub,email:payload.email,name:payload.name,role:payload.role as Role};}catch{return null;}}
+export async function requireSession(){const user=await getSession();if(!user)throw new Error('UNAUTHENTICATED');return user;}
